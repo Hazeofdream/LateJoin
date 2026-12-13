@@ -1,4 +1,13 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project>
+  <!-- Keep bin/obj out of the source tree: build intermediates go to %TEMP%. Must be set before Sdk.props. -->
+  <PropertyGroup>
+    <BuildScratchRoot>$([System.IO.Path]::GetTempPath())LateJoin\$(MSBuildProjectName)\</BuildScratchRoot>
+    <BaseIntermediateOutputPath>$(BuildScratchRoot)obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(BuildScratchRoot)bin\</BaseOutputPath>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -10,4 +19,18 @@
   <ItemGroup>
     <PackageReference Include="SPTarkov.Server.Core" Version="4.1.2" />
   </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <!-- Package into the shared src\LateJoin.zip; this project owns SPT_Runtime/user/mods/Latejoin/LateJoin.Server.dll -->
+  <Target Name="PackageZip" AfterTargets="Build">
+    <PropertyGroup>
+      <PackageStageDir>$([System.IO.Path]::GetTempPath())LateJoin\package\</PackageStageDir>
+      <PackageZipFile>$(MSBuildProjectDirectory)\..\LateJoin.zip</PackageZipFile>
+    </PropertyGroup>
+    <RemoveDir Directories="$(PackageStageDir)SPT_Runtime" />
+    <Copy SourceFiles="@(IntermediateAssembly->'$(OutDir)%(Filename)%(Extension)')" DestinationFolder="$(PackageStageDir)SPT_Runtime\user\mods\Latejoin\" />
+    <ZipDirectory SourceDirectory="$(PackageStageDir)" DestinationFile="$(PackageZipFile)" Overwrite="true" />
+    <Message Importance="high" Text="$(MSBuildProjectName) -> $([System.IO.Path]::GetFullPath('$(PackageZipFile)'))" />
+  </Target>
 </Project>
